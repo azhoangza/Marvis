@@ -1,0 +1,173 @@
+<!--
+Vietnamese Speech-to-Text (single-file demo)
+- Uses the Web Speech API (SpeechRecognition) with lang="vi-VN"
+- Free to use in supporting browsers (Chrome/Edge). Requires HTTPS or localhost.
+- Instructions: Save this file as vietnamese-speech-to-text.html and open it with a local server (e.g. `npx http-server` or `python -m http.server`) or using VSCode Live Server.
+- If your browser doesn't support Web Speech API, you'll see a message and can consider offline solutions (Vosk WASM) — ask me if you want that.
+-->
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Nhận diện giọng nói tiếng Việt → Văn bản (Demo)</title>
+  <style>
+    body{font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial; margin:24px; background:#f6f8fb}
+    .card{background:#fff;border-radius:12px;box-shadow:0 6px 18px rgba(20,30,60,0.08);padding:18px;max-width:900px;margin:auto}
+    h1{margin:0 0 8px;font-size:20px}
+    p.lead{margin:0 0 16px;color:#555}
+    .controls{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+    button{padding:10px 14px;border-radius:8px;border:1px solid #e1e6f0;background:#f7f9fc;cursor:pointer}
+    button.primary{background:#2563eb;color:white;border:none}
+    button.danger{background:#ef4444;color:white;border:none}
+    select,input{padding:8px;border-radius:8px;border:1px solid #e1e6f0}
+    #transcript{min-height:180px;border-radius:8px;padding:12px;border:1px dashed #dbe6fb;background:#fbfdff;white-space:pre-wrap}
+    .meta{color:#666;font-size:13px;margin-top:8px}
+    .hint{font-size:13px;color:#666}
+    .status{display:inline-block;padding:6px 10px;border-radius:999px;background:#eaf2ff;color:#0447a6;font-weight:600}
+    .footer{margin-top:12px;font-size:13px;color:#555}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Nhận diện giọng nói tiếng Việt → Văn bản</h1>
+    <p class="lead">Demo đơn giản dùng Web Speech API. Hoạt động tốt nhất trên Chrome/Edge (HTTPS hoặc localhost).</p>
+
+    <div class="controls">
+      <button id="startBtn" class="primary">Bắt đầu</button>
+      <button id="stopBtn">Dừng</button>
+      <button id="clearBtn">Xoá</button>
+      <button id="downloadBtn">Tải bản ghi (.txt)</button>
+      <button id="copyBtn">Copy vào clipboard</button>
+
+      <label for="lang">Ngôn ngữ</label>
+      <select id="lang">
+        <option value="vi-VN" selected>Tiếng Việt (vi-VN)</option>
+        <option value="en-US">English (en-US)</option>
+      </select>
+
+      <label for="interim">Hiện kết quả tạm thời</label>
+      <input type="checkbox" id="interim" checked />
+
+      <label for="continuous">Liên tục</label>
+      <input type="checkbox" id="continuous" checked />
+    </div>
+
+    <div class="meta">Trạng thái: <span id="status" class="status">idle</span></div>
+
+    <h3 style="margin-top:12px">Bản ghi</h3>
+    <div id="transcript" contenteditable="false">(Chưa có bản ghi)</div>
+
+    <div class="footer">
+      <div class="hint">Ghi chú: Web Speech API là miễn phí nhưng tuỳ trình duyệt — Chrome/Edge hỗ trợ tốt nhất. Nếu trình duyệt của bạn không hỗ trợ, tôi có thể hướng dẫn cấu hình Vosk (offline) — miễn phí nhưng nặng hơn.</div>
+    </div>
+  </div>
+
+  <script>
+    // Kiểm tra hỗ trợ
+    window.SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+
+    const startBtn = document.getElementById('startBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const copyBtn = document.getElementById('copyBtn');
+    const langSelect = document.getElementById('lang');
+    const interimCheckbox = document.getElementById('interim');
+    const continuousCheckbox = document.getElementById('continuous');
+    const statusEl = document.getElementById('status');
+    const transcriptEl = document.getElementById('transcript');
+
+    let recognition = null;
+    let finalTranscript = '';
+
+    function updateStatus(s){ statusEl.textContent = s; }
+
+    if (!window.SpeechRecognition) {
+      updateStatus('Không hỗ trợ trên trình duyệt này');
+      startBtn.disabled = true;
+      stopBtn.disabled = true;
+      downloadBtn.disabled = true;
+      copyBtn.disabled = true;
+      clearBtn.disabled = false;
+    } else {
+      recognition = new window.SpeechRecognition();
+
+      recognition.onstart = () => updateStatus('đang nghe...');
+      recognition.onend = () => updateStatus('idle');
+      recognition.onerror = (e) => {
+        console.error('Speech error', e);
+        updateStatus('Lỗi: ' + (e.error || 'unknown'));
+      };
+
+      recognition.onresult = (event) => {
+        let interim = '';
+        for (let i = event.resultIndex; i < event.results.length; ++i) {
+          const transcript = event.results[i][0].transcript;
+          if (event.results[i].isFinal) {
+            finalTranscript += transcript + '\n';
+          } else {
+            interim += transcript;
+          }
+        }
+        transcriptEl.textContent = (finalTranscript + (interimCheckbox.checked ? interim : '')) || '(Chưa có bản ghi)';
+      };
+    }
+
+    startBtn.addEventListener('click', () => {
+      if (!recognition) return;
+      recognition.lang = langSelect.value || 'vi-VN';
+      recognition.interimResults = interimCheckbox.checked;
+      recognition.continuous = continuousCheckbox.checked;
+      try {
+        recognition.start();
+      } catch(e){
+        // Some browsers throw if start called multiple times quickly
+        console.warn(e);
+      }
+    });
+
+    stopBtn.addEventListener('click', () => {
+      if (!recognition) return;
+      recognition.stop();
+    });
+
+    clearBtn.addEventListener('click', () => {
+      finalTranscript = '';
+      transcriptEl.textContent = '(Chưa có bản ghi)';
+    });
+
+    downloadBtn.addEventListener('click', () => {
+      const text = finalTranscript || transcriptEl.textContent || '';
+      const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'transcript.txt';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    });
+
+    copyBtn.addEventListener('click', async () => {
+      const text = finalTranscript || transcriptEl.textContent || '';
+      try {
+        await navigator.clipboard.writeText(text);
+        updateStatus('Đã copy vào clipboard');
+        setTimeout(()=>updateStatus('idle'),1500);
+      } catch(e){
+        console.error('Copy error', e);
+        updateStatus('Lỗi copy');
+      }
+    });
+
+    // Keyboard shortcut: Ctrl+M để chuyển bắt đầu/dừng
+    window.addEventListener('keydown', (e) => {
+      if (e.ctrlKey && e.key.toLowerCase() === 'm') {
+        if (statusEl.textContent === 'đang nghe...') stopBtn.click(); else startBtn.click();
+      }
+    });
+  </script>
+</body>
+</html>
