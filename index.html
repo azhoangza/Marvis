@@ -1,16 +1,14 @@
 <!--
-Vietnamese Speech-to-Text (single-file demo)
-- Uses the Web Speech API (SpeechRecognition) with lang="vi-VN"
+Vietnamese / English / Chinese (Simplified) Speech-to-Text (single-file demo)
+- Uses the Web Speech API (SpeechRecognition)
 - Free to use in supporting browsers (Chrome/Edge). Requires HTTPS or localhost.
-- Instructions: Save this file as vietnamese-speech-to-text.html and open it with a local server (e.g. `npx http-server` or `python -m http.server`) or using VSCode Live Server.
-- If your browser doesn't support Web Speech API, you'll see a message and can consider offline solutions (Vosk WASM) — ask me if you want that.
 -->
 <!doctype html>
 <html lang="vi">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Nhận diện giọng nói tiếng Việt → Văn bản (Demo)</title>
+  <title>Nhận diện giọng nói → Văn bản (Demo)</title>
   <style>
     body{font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial; margin:24px; background:#f6f8fb}
     .card{background:#fff;border-radius:12px;box-shadow:0 6px 18px rgba(20,30,60,0.08);padding:18px;max-width:900px;margin:auto}
@@ -30,7 +28,7 @@ Vietnamese Speech-to-Text (single-file demo)
 </head>
 <body>
   <div class="card">
-    <h1>Nhận diện giọng nói tiếng Việt → Văn bản</h1>
+    <h1>Nhận diện giọng nói → Văn bản</h1>
     <p class="lead">Demo đơn giản dùng Web Speech API. Hoạt động tốt nhất trên Chrome/Edge (HTTPS hoặc localhost).</p>
 
     <div class="controls">
@@ -44,6 +42,7 @@ Vietnamese Speech-to-Text (single-file demo)
       <select id="lang">
         <option value="vi-VN" selected>Tiếng Việt (vi-VN)</option>
         <option value="en-US">English (en-US)</option>
+        <option value="zh-CN">中文 - Tiếng Trung Giản thể (zh-CN)</option>
       </select>
 
       <label for="interim">Hiện kết quả tạm thời</label>
@@ -59,7 +58,7 @@ Vietnamese Speech-to-Text (single-file demo)
     <div id="transcript" contenteditable="false">(Chưa có bản ghi)</div>
 
     <div class="footer">
-      <div class="hint">Ghi chú: Web Speech API là miễn phí nhưng tuỳ trình duyệt — Chrome/Edge hỗ trợ tốt nhất. Nếu trình duyệt của bạn không hỗ trợ, tôi có thể hướng dẫn cấu hình Vosk (offline) — miễn phí nhưng nặng hơn.</div>
+      <div class="hint">Ghi chú: Web Speech API là miễn phí nhưng tuỳ trình duyệt — Chrome/Edge hỗ trợ tốt nhất. Nếu trình duyệt của bạn không hỗ trợ, tôi có thể hướng dẫn cấu hình Vosk (offline).</div>
     </div>
   </div>
 
@@ -122,7 +121,6 @@ Vietnamese Speech-to-Text (single-file demo)
       try {
         recognition.start();
       } catch(e){
-        // Some browsers throw if start called multiple times quickly
         console.warn(e);
       }
     });
